@@ -1,174 +1,174 @@
-# Case Closed — обмін файлами з наскрізним шифруванням (E2EE)
+**English** | [Українська](README.uk.md)
 
-Файли шифруються **в браузері** (AES-256-GCM) ще до відправлення. Сервер зберігає лише
-шифротекст і ніколи не бачить ні ключа, ні пароля, ні назв файлів.
+# Case Closed — end-to-end encrypted file sharing (E2EE)
 
-- **Режим «ключ у посиланні»**: випадковий 256-бітний ключ стоїть після `#` у посиланні
-  (`/f/<id>#<ключ>`). Браузер не надсилає частину після `#` на сервер.
-- **Режим «пароль»**: ключ виводиться з пароля (Argon2id + HKDF). Посилання `/f/<id>`,
-  пароль передається іншим каналом (наприклад, у месенджері).
+Files are encrypted **in the browser** (AES-256-GCM) before they are sent. The server stores
+only ciphertext and never sees the key, the password, or the file names.
 
-Діаграми: [docs/diagrams](docs/diagrams) (uploader, downloader, архітектура).
+- **Link mode**: a random 256-bit key sits after the `#` in the link (`/f/<id>#<key>`).
+  Browsers never send the part after `#` to the server.
+- **Password mode**: the key is derived from a password (Argon2id + HKDF). The link is
+  `/f/<id>`, and the password is shared through another channel (for example, a messenger).
 
-## Дерево файлів
+Diagrams: [docs/diagrams](docs/diagrams) (uploader, downloader, architecture).
+
+## File tree
 
 ```
 ssdev-main-pj/
-├── README.md                 ← цей файл
-├── start.cmd                 ← запуск подвійним кліком (Windows)
-├── package.json              ← усі залежності та команди npm
+├── README.md / README.uk.md  ← description in English / Ukrainian
+├── start.cmd                 ← double-click to run (Windows)
+├── package.json              ← all dependencies and npm commands
 ├── tsconfig.json / eslint.config.js / vitest.config.ts
 ├── .github/
-│   ├── workflows/ci.yml      ← CI: lint, типи, тести, збірка, npm audit, gitleaks
-│   ├── workflows/codeql.yml  ← CodeQL: статичний аналіз безпеки коду
-│   └── dependabot.yml        ← автоматичні оновлення залежностей
-├── docs/diagrams/            ← діаграми проєкту
+│   ├── workflows/ci.yml      ← CI: lint, types, tests, build, npm audit, gitleaks
+│   ├── workflows/codeql.yml  ← CodeQL: static security analysis of the code
+│   └── dependabot.yml        ← automatic dependency updates
+├── docs/diagrams/            ← project diagrams
 │
-├── site-ssdev/               ← ФРОНТЕНД (копія site-ssdev, React + Vite + Tailwind)
+├── site-ssdev/               ← FRONTEND (React + Vite + Tailwind)
 │   ├── index.html
 │   ├── vite.config.ts
 │   ├── public/               ← favicon, robots.txt
 │   └── src/
-│       ├── main.tsx          ← вибір сторінки: "/" або "/f/:id"
-│       ├── pages/            ← UploadPage (відправник), DownloadPage (отримувач)
+│       ├── main.tsx          ← picks the page: "/" or "/f/:id"
+│       ├── pages/            ← UploadPage (sender), DownloadPage (receiver)
 │       ├── components/       ← Layout, Panel, Logo
-│       ├── crypto/           ← УСЯ КРИПТОГРАФІЯ
-│       │   ├── format.ts         формат пакета: заголовок, nonce, AAD, чанки по 1 МБ
-│       │   ├── chunks.ts         AES-256-GCM шифрування/розшифрування по чанках
-│       │   ├── keys.ts           HKDF: ключ файлу і "unlock token"
-│       │   ├── argon2.ts         Argon2id (hash-wasm), межі параметрів
-│       │   ├── argon2.worker.ts  Web Worker, щоб Argon2id не блокував сторінку
-│       │   ├── bundle.ts         кілька файлів → один пакет (назви теж шифруються)
-│       │   └── package.ts        два сценарії з діаграм, зібрані докупи
-│       ├── api/client.ts     ← запити до сервера
-│       ├── lib/              ← правила терміну дії, тема, утиліти
-│       └── test/             ← тести Vitest (криптографія, правила)
+│       ├── crypto/           ← ALL THE CRYPTOGRAPHY
+│       │   ├── format.ts         package format: header, nonce, AAD, 1 MiB chunks
+│       │   ├── chunks.ts         chunked AES-256-GCM encryption/decryption
+│       │   ├── keys.ts           HKDF: file key and "unlock token"
+│       │   ├── argon2.ts         Argon2id (hash-wasm), parameter bounds
+│       │   ├── argon2.worker.ts  Web Worker, so Argon2id doesn't freeze the page
+│       │   ├── bundle.ts         several files → one package (names are encrypted too)
+│       │   └── package.ts        the two flows from the diagrams, put together
+│       ├── api/client.ts     ← requests to the server
+│       ├── lib/              ← expiry rules, theme, utilities
+│       └── test/             ← Vitest tests (cryptography, rules)
 │
-├── server/                   ← БЕКЕНД (Node.js + Fastify, TypeScript)
+├── server/                   ← BACKEND (Node.js + Fastify, TypeScript)
 │   ├── src/
-│   │   ├── index.ts          ← точка входу (порт 3000)
-│   │   ├── app.ts            ← Fastify: API + статичний фронтенд, CSP, очищення
-│   │   ├── config.ts         ← ліміти (розмір, термін, спроби) через змінні середовища
-│   │   ├── db.ts             ← SQLite (тільки метадані)
-│   │   ├── storage.ts        ← шифротексти на диску, видалення прострочених
-│   │   ├── validate.ts       ← перевірка метаданих завантаження
-│   │   └── routes/files.ts   ← API /api/files
-│   └── test/api.test.ts      ← тести API
+│   │   ├── index.ts          ← entry point (port 3000)
+│   │   ├── app.ts            ← Fastify: API + static frontend, CSP, cleanup
+│   │   ├── config.ts         ← limits (size, expiry, attempts) via environment variables
+│   │   ├── db.ts             ← SQLite (metadata only)
+│   │   ├── storage.ts        ← ciphertext on disk, deleting expired packages
+│   │   ├── validate.ts       ← validation of upload metadata
+│   │   └── routes/files.ts   ← /api/files API
+│   └── test/api.test.ts      ← API tests
 │
-└── data/                     ← створюється під час роботи (не в git)
+└── data/                     ← created at runtime (not in git)
     ├── metadata.sqlite
-    └── blobs/<id>.bin        ← лише шифротекст
+    └── blobs/<id>.bin        ← ciphertext only
 ```
 
-## Запуск
+## Running
 
-Потрібен Node.js 24+ (на цьому ПК встановлено портативний Node 26 LTS у
-`C:\Users\rog\tools\node-v26.15.0-win-x64`; `start.cmd` підхоплює його сам).
+Requires Node.js 24 or newer (https://nodejs.org).
 
-**Найпростіше:** двічі клікнути `start.cmd`, потім відкрити http://localhost:3000.
+**Easiest (Windows):** double-click `start.cmd`, then open http://localhost:3000.
 
-**Вручну (PowerShell):**
+**Manually:**
 
 ```powershell
-$env:Path = "C:\Users\rog\tools\node-v26.15.0-win-x64;$env:Path"
 npm install
 npm run build
 npm start
 ```
 
-### Доступ з інших пристроїв (cloudflared)
+### Access from other devices (cloudflared)
 
-Ноутбук — це сервер. Щоб телефон чи інший комп'ютер могли завантажувати/скачувати,
-відкрийте тунель у другому вікні PowerShell:
+The laptop is the server. To let a phone or another computer upload and download, open a
+tunnel in a second PowerShell window:
 
 ```powershell
 winget install --id Cloudflare.cloudflared
 cloudflared tunnel --url http://localhost:3000
 ```
 
-cloudflared надрукує адресу на кшталт `https://xxxx.trycloudflare.com` — її і відкривайте
-на інших пристроях. Посилання на файли будуються від цієї адреси автоматично. Сервер слухає
-лише `127.0.0.1`, тож напряму з мережі він недоступний — тільки через тунель.
+cloudflared prints an address like `https://xxxx.trycloudflare.com`; open that on other
+devices. File links are built from this address automatically. The server listens only on
+`127.0.0.1`, so it can't be reached directly from the network, only through the tunnel.
 
-### Команди
+### Commands
 
-| Команда | Що робить |
+| Command | What it does |
 | --- | --- |
-| `npm start` | запускає сервер на http://localhost:3000 |
-| `npm run build` | збирає фронтенд у `site-ssdev/dist` |
-| `npm test` | тести Vitest |
-| `npm run lint` / `npm run typecheck` | ESLint (з правилами безпеки) / перевірка типів TypeScript |
-| `npm run audit` | пошук відомих вразливостей у залежностях |
-| `npm run check` | усе разом, як у CI |
+| `npm start` | starts the server on http://localhost:3000 |
+| `npm run build` | builds the frontend into `site-ssdev/dist` |
+| `npm test` | Vitest tests |
+| `npm run lint` / `npm run typecheck` | ESLint (with security rules) / TypeScript type check |
+| `npm run audit` | looks for known vulnerabilities in dependencies |
+| `npm run check` | all of the above, as in CI |
+| `npm run dev:server` + `npm run dev:web` | development mode (Vite on :5173) |
 
-## CI/CD: перевірки безпеки
+## CI/CD: security checks
 
-Усі інструменти безкоштовні й запускаються GitHub Actions на кожен push і pull request.
-Якщо будь-яка перевірка падає, зміну не можна вважати готовою до релізу.
+All tools are free and run in GitHub Actions on every push and pull request. If any check
+fails, the change is not ready for release.
 
-| Перевірка | Де | Що вона робить (коротко для пояснення) |
+| Check | Where | What it does |
 | --- | --- | --- |
-| **ESLint + eslint-plugin-security** | `ci.yml` → `npm run lint` | Шукає небезпечні шаблони в коді: `eval`, небезпечні регулярні вирази (ReDoS), слабку випадковість, шляхи до файлів із даних користувача. Будь-яке попередження валить збірку (`--max-warnings 0`). |
-| **Тести Vitest** | `ci.yml` → `npm test` | Доводять, що шифрування працює: змінений біт, переставлені чи відрізані чанки, неправильний ключ відхиляються; API рахує спроби пароля і rate-limit. |
-| **npm audit** | `ci.yml` → job `dependency-audit` | Звіряє всі npm-пакети з базою відомих вразливостей (CVE) і падає на рівні high/critical. |
-| **gitleaks** | `ci.yml` → job `secret-scan` | Сканує всю історію git на випадково закомічені секрети: API-ключі, токени, приватні ключі. |
-| **CodeQL** | `codeql.yml` | Статичний аналіз від GitHub: будує модель потоку даних і шукає ін'єкції, path traversal, XSS, неправильне використання криптографії. Результати — у вкладці Security. Також запускається щотижня. |
-| **Dependabot** | `dependabot.yml` | Щотижня перевіряє залежності та GitHub Actions і сам відкриває pull request з оновленням, коли виходить виправлення безпеки. CI перевіряє кожне таке оновлення. |
+| **ESLint + eslint-plugin-security** | `ci.yml` → `npm run lint` | Looks for unsafe patterns in code: `eval`, regular expressions that can hang (ReDoS), weak randomness, file paths built from user input. Any warning fails the build (`--max-warnings 0`). |
+| **Vitest tests** | `ci.yml` → `npm test` | Prove the encryption works: a flipped bit, swapped or truncated chunks, and a wrong key are all rejected; the API counts password attempts and rate-limits them. |
+| **npm audit** | `ci.yml` → job `dependency-audit` | Checks every npm package against the database of known vulnerabilities (CVEs) and fails on high/critical. |
+| **gitleaks** | `ci.yml` → job `secret-scan` | Scans the whole git history for accidentally committed secrets: API keys, tokens, private keys. |
+| **CodeQL** | `codeql.yml` | GitHub's static analysis: models data flow and looks for injection, path traversal, XSS, and misuse of cryptography. Results appear in the Security tab. Also runs weekly. |
+| **Dependabot** | `dependabot.yml` | Checks dependencies and GitHub Actions weekly and opens a pull request when a security fix comes out. CI checks every such update. |
 
-Два правила eslint-plugin-security вимкнено свідомо, з поясненням в `eslint.config.js`:
-`detect-object-injection` (хибно спрацьовує на кожен `bytes[i]`) і, лише для `server/`,
-`detect-non-literal-fs-filename` (шляхи будуються з id, що проходить перевірку регулярним
-виразом, тож вийти за межі `data/blobs` не можна).
+Two eslint-plugin-security rules are turned off on purpose, with the reason in
+`eslint.config.js`: `detect-object-injection` (false alarm on every `bytes[i]`) and, for
+`server/` only, `detect-non-literal-fs-filename` (paths are built from an id that must match
+a strict pattern, so they can't point outside `data/blobs`).
 
-gitleaks безкоштовний для особистого репозиторію; для репозиторію організації потрібен
-безкоштовний ключ `GITLEAKS_LICENSE` у Secrets.
-| `npm run dev:server` + `npm run dev:web` | режим розробки (Vite на :5173) |
+gitleaks is free for a personal repository; a repository owned by an organization needs a
+free `GITLEAKS_LICENSE` key in Secrets.
 
-## Як працює шифрування
+## How the encryption works
 
-**Відправник** (`site-ssdev/src/crypto/package.ts`):
+**Sender** (`site-ssdev/src/crypto/package.ts`):
 
-1. Файли пакуються в один блоб: `[довжина маніфесту][маніфест JSON: назви, типи, розміри][файли]`.
-2. Ключ:
-   - посилання: `secret = getRandomValues(32 байти)`; `key = HKDF-SHA256(secret, salt, "file-key")`;
-   - пароль: `master = Argon2id(пароль, salt, 64 МіБ, 3 ітерації)`;
+1. Files are packed into one blob: `[manifest length][manifest JSON: names, types, sizes][files]`.
+2. Key:
+   - link: `secret = getRandomValues(32 bytes)`; `key = HKDF-SHA256(secret, salt, "file-key")`;
+   - password: `master = Argon2id(password, salt, 64 MiB, 3 iterations)`;
      `key = HKDF(master, salt, "file-key")`, `token = HKDF(master, salt, "unlock-token")`.
-3. Шифрування AES-256-GCM чанками по 1 МіБ. Для кожного чанка:
-   - **nonce** = 8 випадкових байтів пакета ‖ номер чанка (uint32) — унікальний для кожного чанка;
-   - **AAD** = заголовок ‖ номер чанка ‖ прапорець «останній чанк» — тому чанки не можна
-     переставити, підмінити чи відрізати кінець без помилки розшифрування.
-4. `POST /api/files`: шифротекст + публічні метадані (режим, salt, параметри Argon2,
-   `SHA-256(token)`, ліміти). Пароль і ключ не відправляються ніколи.
+3. AES-256-GCM encryption in 1 MiB chunks. For each chunk:
+   - **nonce** = the package's 8 random bytes ‖ chunk number (uint32), unique for every chunk;
+   - **AAD** = header ‖ chunk number ‖ "last chunk" flag, so chunks can't be reordered,
+     swapped, or cut off at the end without decryption failing.
+4. `POST /api/files`: ciphertext + public metadata (mode, salt, Argon2 parameters,
+   `SHA-256(token)`, limits). The password and the key are never sent.
 
-**Отримувач** (`DownloadPage.tsx`):
+**Receiver** (`DownloadPage.tsx`):
 
-1. `GET /api/files/:id/meta` → режим, salt, параметри Argon2 (потрібні **до** введення пароля).
-2. Посилання: ключ береться з `location.hash` → `GET /api/files/:id` → шифротекст.
-   Пароль: Argon2id + HKDF у Web Worker → `POST /api/files/:id/unlock {token}` → сервер
-   порівнює `SHA-256(token)` зі збереженим і лише тоді віддає шифротекст.
-3. Розшифрування в браузері, кнопки «Save» для кожного файлу.
+1. `GET /api/files/:id/meta` → mode, salt, Argon2 parameters (needed **before** the password is entered).
+2. Link: the key comes from `location.hash` → `GET /api/files/:id` → ciphertext.
+   Password: Argon2id + HKDF in a Web Worker → `POST /api/files/:id/unlock {token}` → the server
+   compares `SHA-256(token)` with the stored value and only then returns the ciphertext.
+3. Decryption in the browser, with a "Save" button for each file.
 
 ## API
 
-| Метод | Шлях | Опис |
+| Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/config` | ліміти сервера |
-| POST | `/api/files` | завантажити шифротекст (`application/octet-stream`, метадані в заголовку `x-ssdev-meta`) |
-| GET | `/api/files/:id/meta` | режим, salt, параметри Argon2, термін, залишок завантажень |
-| GET | `/api/files/:id` | шифротекст (режим посилання) |
-| POST | `/api/files/:id/unlock` | шифротекст за правильний `token` (режим пароля) |
+| GET | `/api/config` | server limits |
+| POST | `/api/files` | upload ciphertext (`application/octet-stream`, metadata in the `x-ssdev-meta` header) |
+| GET | `/api/files/:id/meta` | mode, salt, Argon2 parameters, expiry, downloads left |
+| GET | `/api/files/:id` | ciphertext (link mode) |
+| POST | `/api/files/:id/unlock` | ciphertext for the correct `token` (password mode) |
 
-## Захист і ліміти
+## Protection and limits
 
-- Розмір пакета ≤ 100 МБ (`MAX_UPLOAD_MB`), сховище ≤ 2 ГБ (`MAX_STORAGE_MB`).
-- Термін зберігання ≤ 7 днів (`MAX_RETENTION_HOURS`), навіть якщо обрано лише ліміт завантажень.
-- Після останнього дозволеного завантаження пакет видаляється («згорає»).
-- Rate limit: unlock — 5 спроб/хв на IP і файл; після 10 неправильних паролів
-  (`MAX_UNLOCK_ATTEMPTS`) пакет видаляється. Upload — 10/хв, download — 30/хв, meta — 60/хв.
-- ID файлу — 128 випадкових біт, тому посилання неможливо підібрати.
-- Заголовки безпеки: Content-Security-Policy (скрипти лише з цього сервера), `no-referrer`,
-  `nosniff`, заборона вбудовування у фрейми.
-- Прострочені пакети видаляються щохвилини.
+- Package size ≤ 100 MB (`MAX_UPLOAD_MB`), storage ≤ 2 GB (`MAX_STORAGE_MB`).
+- Retention ≤ 7 days (`MAX_RETENTION_HOURS`), even if only a download limit was chosen.
+- After the last allowed download the package is deleted ("burns").
+- Rate limits: unlock 5 attempts/min per IP and file; after 10 wrong passwords
+  (`MAX_UNLOCK_ATTEMPTS`) the package is deleted. Upload 10/min, download 30/min, meta 60/min.
+- File IDs are 128 random bits, so links can't be guessed.
+- Security headers: Content-Security-Policy (scripts only from this server), `no-referrer`,
+  `nosniff`, no framing.
+- Expired packages are deleted every minute.
 
-Обмеження демо: шифрування відбувається в пам'яті браузера (тому ліміт 100 МБ);
-завантаження зараховується, щойно сервер почав віддавати файл.
+Demo limitations: encryption happens in the browser's memory (hence the 100 MB limit); a
+download is counted as soon as the server starts sending the file.
