@@ -1,0 +1,24 @@
+name: CodeQL
+
+# Static security analysis of the JavaScript/TypeScript code (injection, path traversal,
+# XSS, unsafe crypto use, ...). Results appear in the repository's Security tab.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # every Monday, to catch newly published rules
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3

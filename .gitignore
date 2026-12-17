@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules
+site-ssdev/dist
+
+# Runtime data: SQLite metadata and encrypted uploads (never commit)
+data
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.bin
+*.part
+
+# Secrets and local settings
+.env
+.env.*
+*.pem
+*.key
+
+# Logs and editor files
+*.log
+.DS_Store
+.vscode/*
+.idea

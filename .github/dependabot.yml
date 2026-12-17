@@ -1,0 +1,13 @@
+# Dependabot opens pull requests when a dependency or a GitHub Action gets a security fix
+# or a new version. CI then checks each update before it is merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
