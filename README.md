@@ -1,5 +1,7 @@
 **English** | [Українська](README.uk.md)
 
+![Case Closed](docs/screenshot.jpg)
+
 # Case Closed — end-to-end encrypted file sharing (E2EE)
 
 Files are encrypted **in the browser** (AES-256-GCM) before they are sent. The server stores
